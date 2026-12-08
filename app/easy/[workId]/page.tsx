@@ -1,14 +1,10 @@
 import { EasyCustomizer } from "@/components/EasyCustomizer";
 
 /**
- * /easy/{workId}?design={savedDesignId}
+ * /easy/{workId}
  * Semi-custom: the shopper changes only what the approved design allows.
  */
-export default async function EasyPage({ params, searchParams }: {
-  params: Promise<{ workId: string }>;
-  searchParams: Promise<{ design?: string }>;
-}) {
+export default async function EasyPage({ params }: { params: Promise<{ workId: string }> }) {
   const { workId } = await params;
-  const { design } = await searchParams;
-  return <EasyCustomizer workId={workId} designId={design} />;
+  return <EasyCustomizer workId={workId} />;
 }

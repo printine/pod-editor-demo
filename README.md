@@ -1,119 +1,126 @@
-# @printine/pod-editor 最小接入示例
+# @printine/pod-editor integration example
 
-用 Next.js 演示 `@printine/pod-editor` 的两种接入方式：
+A minimal Next.js store that embeds [`@printine/pod-editor`](https://www.npmjs.com/package/@printine/pod-editor), the Printine product designer, and shows both ways to personalize print-on-demand products:
 
-- **全定制**：`PrintineDesigner` 完整编辑器。传入 Model ID 就打开，编辑器用到的宿主接口都已实现（上传、我的图片、素材库代理、预设色板、2D 预览渲染）。演示不保存设计：未传 `adapters.templates`，编辑器里不显示“保存为设计”；未传 `onSave`，预览页不显示 Done。
-- **半定制**：`PrintineSemiRenderer` + `PrintineSemiInteractEditor`。传入一个已审核的设计作品 ID，顾客只能修改设计师允许的文字、图片、颜色、位置和背景色，右侧表单由宿主自己根据设计数据生成，左侧实时预览。
+- **Full Custom**: the complete `PrintineDesigner` editor. Open it with a Model ID and shoppers design every print area themselves, with a live mockup beside the canvas. This app provides everything the editor asks the host for: photo uploads, "My images", the font/shape/clipart library proxy, preset colors and the full-screen 2D preview.
+- **Semi-custom**: `PrintineSemiRenderer` + `PrintineSemiInteractEditor`. Open it with an approved design work ID and shoppers change only the text, photos, colors, positions and background color the designer unlocked. The form is built by this app from the design data; the preview renders in the browser.
 
-刻意不包含：登录、数据库、购物车、下单、支付。数据以文件形式存在 `./data`，只用于演示。
+See a complete storefront built on the same SDK at [demo.printine.dev](https://demo.printine.dev/), and the Printine developer docs at [developers.printine.dev](https://developers.printine.dev/).
 
-## 运行
+## Getting started
 
-需要 Node.js 22+ 和 npm。
+Requires Node.js 22+ and npm.
 
 ```bash
 npm install
-cp .env.example .env   # 填入 PRINTINE_APP_KEY
+cp .env.example .env   # then set PRINTINE_APP_KEY
 npm run dev
 ```
 
-打开 http://localhost:3000，首页有全定制和半定制两个入口，演示用的 Model ID 和作品 ID 写在 `app/page.tsx` 顶部，换成你自己的即可。也可以直接访问：
+Open http://localhost:3000. The home page links to both demos; the demo Model ID and design work ID are at the top of `app/page.tsx`. Replace them with your own, or open a page directly:
 
 ```
-/design/<modelId>                      全定制，使用 Model 的第一个变体
-/design/<modelId>?variant=<variantId>  全定制，指定变体
-/easy/<workId>                         半定制（作品必须是 easy_customize 模式）
-...?design=<designId>                  重新打开已保存的设计（两种都支持）
+/design/<modelId>                      Full Custom, first variant of the Model
+/design/<modelId>?variant=<variantId>  Full Custom, a specific variant
+/easy/<workId>                         Semi-custom (the work must use easy_customize mode)
 ```
 
-App Key 只在服务端使用，需要的权限：
+### Environment variables
 
-| 权限 | 用途 |
+| Variable | Description |
 | --- | --- |
-| `models:read` | 全定制：读取 Model 和底板素材 |
-| `assets:read` | 全定制：字体、图形、剪贴画 |
-| `designs:read` | 半定制：读取设计作品及其素材 |
+| `PRINTINE_APP_KEY` | Printine App key. Used on the server only; never expose it with a `NEXT_PUBLIC_` prefix. |
+| `PRINTINE_API_BASE_URL` | Printine Gateway origin. Defaults to `https://api.printine.dev`. |
+| `APP_ORIGIN` | The exact origin the browser opens this app at. Asset URLs handed to the SDK point here. |
 
-## 全定制的数据流
+The App key needs these scopes:
+
+| Scope | Used for |
+| --- | --- |
+| `models:read` | Full Custom: Models and base plate assets |
+| `assets:read` | Full Custom: fonts, shapes and clipart |
+| `designs:read` | Semi-custom: design works and their assets |
+
+## How Full Custom works
 
 ```
-浏览器                                   本应用（服务端）                       Printine Gateway
-──────                                   ──────────────                        ────────────────
-Designer.tsx ── GET /api/base-plate/{id} ─▶ 读取 Model + manifest ───────────▶ /v1/models/{id}[/manifest]
+Browser                                  This app (server)                     Printine Gateway
+───────                                  ─────────────────                     ────────────────
+Designer.tsx ── GET /api/base-plate/{id} ─▶ read Model + manifest ───────────▶ /v1/models/{id}[/manifest]
              ◀─ { basePlate, variantId } ── manifest → basePlate (lib/model.ts)
 PrintineDesigner
-  ├─ 底板 SVG / 效果图图层 ─ GET /api/model-assets/... ─▶ 仅限 manifest 内的文件 ─▶ /v1/models/{id}/assets/...
-  ├─ 字体 / 图形 / 剪贴画 ── GET /api/v1/editor/* ────▶ 转发并改写文件 URL ───▶ /api/v1/editor/*
-  ├─ adapters.uploadImage ─ POST /api/uploads
-  ├─ adapters.assets ────── GET /api/uploads、DELETE /api/uploads/{id}
-  ├─ adapters.library.colors  前端常量 PRESET_COLORS
-  └─ onRenderPreview ────── 浏览器内用 PrintineSemiRenderer 逐个视角渲染
+  ├─ base plate SVGs / mockup layers ─ GET /api/model-assets/... ─▶ manifest files only ─▶ /v1/models/{id}/assets/...
+  ├─ fonts / shapes / clipart ──────── GET /api/v1/editor/* ─────▶ relay, rewrite file URLs ─▶ /api/v1/editor/*
+  ├─ adapters.uploadImage ──────────── POST /api/uploads
+  ├─ adapters.assets ───────────────── GET /api/uploads, DELETE /api/uploads/{id}
+  ├─ adapters.library.colors ───────── PRESET_COLORS constant
+  ├─ onRenderPreview ───────────────── each view rendered in the browser with PrintineSemiRenderer
+  └─ onSave ────────────────────────── back to the home page
 ```
 
-## 半定制的数据流
+## How semi-custom works
 
 ```
-浏览器                                   本应用（服务端）                       Printine Gateway
-──────                                   ──────────────                        ────────────────
-EasyCustomizer.tsx ─ GET /api/easy-context/{workId} ─▶ 读取作品 + customization-context ─▶ /v1/design-products/{id}[/customization-context]
+Browser                                  This app (server)                     Printine Gateway
+───────                                  ─────────────────                     ────────────────
+EasyCustomizer.tsx ─ GET /api/easy-context/{workId} ─▶ read work + customization context ─▶ /v1/design-products/{id}[/customization-context]
                    ◀─ { basePlate, designData, backgroundCustomized }
-                        资源路径改写为 /api/easy-assets/...，manifest 转成 basePlate
-  ├─ 图片 / 字体 ───────── GET /api/easy-assets/... ─────────────────────▶ /v1/design-products/{id}/customization-assets/...
-  ├─ 表单 ──────────────── 根据 designData 里各对象的 customConfig 生成（lib/easy.ts）
-  ├─ 改文字 ────────────── rendererRef.updateText() 重新排版，再写回 designData
-  ├─ 换照片 ────────────── POST /api/uploads，按原图片框等比裁切
-  ├─ 移动 ──────────────── PrintineSemiInteractEditor，只能拖动 moveable 的对象
-  └─ 预览 ──────────────── PrintineSemiRenderer（designData 变化后 250ms 重新渲染）
+                      asset paths rewritten to /api/easy-assets/..., manifest → basePlate
+  ├─ images / fonts ── GET /api/easy-assets/... ─────────────────────▶ /v1/design-products/{id}/customization-assets/...
+  ├─ form ──────────── built from each object's customConfig (lib/easy.ts)
+  ├─ edit text ─────── rendererRef.updateText() re-fits it, then the result is merged into designData
+  ├─ replace photo ─── POST /api/uploads, then cover-fit into the original frame
+  ├─ move ──────────── PrintineSemiInteractEditor; only moveable objects can be dragged
+  └─ preview ───────── PrintineSemiRenderer, re-rendered 250 ms after designData changes
 ```
 
-## 文件说明
+## Project structure
 
-| 文件 | 作用 |
+| Path | Purpose |
 | --- | --- |
-| `components/Designer.tsx` | **全定制主要看这个**：加载底板、实现全部 adapters 和回调、挂载 `PrintineDesigner` |
-| `components/EasyCustomizer.tsx` | **半定制主要看这个**：加载作品、生成表单、改文字/图片/颜色/背景、移动、预览 |
-| `lib/easy.ts` | 半定制规则：从 `customConfig` 找出可编辑元素、同步修改、图片裁切、合并移动结果 |
-| `lib/design-product.ts` | 读取设计作品和 customization-context，改写资源地址，生成 `basePlate` |
-| `app/api/easy-context/[workId]`、`easy-assets/...` | 半定制上下文、作品资源代理 |
-| `components/useLocalRenderer.tsx` | 用 `PrintineSemiRenderer` 在浏览器里把设计渲染到商品视角，供全定制的 2D 全屏预览使用 |
-| `lib/model.ts` | 读取 Model / manifest，并把 manifest 转成 SDK 需要的 `basePlate` |
-| `lib/printine.ts` | 服务端 Gateway 请求，带 App Key |
-| `lib/storage.ts` | 演示用的文件存储 |
-| `app/page.tsx`、`public/screens/` | 首页（示例站点介绍和两个入口）及其配图，配图是本示例的实际截图 |
-| `app/api/base-plate/[modelId]` | 返回 `basePlate`、变体 ID、商品展示信息 |
-| `app/api/model-assets/...` | Model 图片代理（底板 SVG、效果图图层） |
-| `app/api/v1/editor/[...path]` | SDK 默认请求的素材库代理（路径固定，不能改） |
-| `app/api/uploads`、`templates`、`designs`、`files` | 上传 / 我的图片、我的设计、最终设计保存、文件读取 |
+| `components/Designer.tsx` | **Full Custom, start here**: loads the base plate, implements the adapters and callbacks, mounts `PrintineDesigner` |
+| `components/EasyCustomizer.tsx` | **Semi-custom, start here**: loads the work, builds the form, edits text/photos/colors/background, move, preview |
+| `lib/easy.ts` | Semi-custom rules: finds editable elements from `customConfig`, synced edits, photo cover-fit, merging moves |
+| `lib/design-product.ts` | Reads a design work and its customization context, rewrites asset URLs, builds `basePlate` |
+| `lib/model.ts` | Reads a Model and its manifest, and turns the manifest into the SDK's `basePlate` |
+| `lib/printine.ts` | Server-side Gateway requests with the App key |
+| `lib/renderer-view.ts` | Prepares a base plate view for `PrintineSemiRenderer` |
+| `lib/storage.ts` | File-based storage under `./data` for uploads |
+| `components/useLocalRenderer.tsx` | Renders a design onto product views in the browser, for the Full Custom 2D preview |
+| `app/page.tsx`, `public/screens/` | Home page and its screenshots, taken from this app |
+| `app/api/base-plate/[modelId]` | `basePlate`, variant ID and product display info |
+| `app/api/model-assets/...` | Model image proxy (base plate SVGs, mockup layers) |
+| `app/api/v1/editor/[...path]` | Asset library proxy the SDK requests by default (the path is fixed) |
+| `app/api/easy-context/[workId]`, `app/api/easy-assets/...` | Semi-custom context and design work asset proxy |
+| `app/api/uploads`, `app/api/files` | Uploads / "My images", and serving stored files |
 
-## 全定制接入要点
+## Full Custom integration notes
 
-- **只在浏览器加载**：Next.js 中用 `next/dynamic(..., { ssr: false })`，单写 `'use client'` 不够。
-- **`productId` 是变体 ID**，保存时作为 `variant_id` 原样返回。
-- **保持引用稳定**：`basePlate`、`adapters` 和各个回调要用 `useMemo` / `useCallback`，引用变化会让编辑器重新初始化。切换 Model、变体或设计记录时改 `key`。
-- **URL 必须完整**：上传、我的图片返回的 URL 要能被浏览器直接加载，示例在前端用 `new URL(url, origin)` 补全。
-- **宿主错误先提示再抛出**：adapter 和 `onSave` 失败时，先显示错误，再 throw/reject，SDK 会恢复 loading 状态，但不会再提示。`onSave` 只有在真正保存成功后才 resolve。
-- **原样保存 `design_data`**：重新打开时传给 `initialDesignData`，同时固定当时的 Model 版本（示例保存了 `model_version`，加载时带 `?version=`）。
-- **`previewBlob` 不一定有**：没有时示例用 `PrintineSemiRenderer` 自己渲染第一个视角。
-- **素材库代理**：SDK 会从页面同源请求 `/api/v1/editor/fonts`、`/shapes`、`/clipart-categories`，文件 URL 也必须指向本站代理。`APP_ORIGIN` 要设置成浏览器实际访问的地址。
+- **Browser only**: in Next.js, load the editor with `next/dynamic(..., { ssr: false })`; `'use client'` alone is not enough.
+- **`productId` is the variant ID**, returned as `variant_id` in the design data.
+- **Keep references stable**: wrap `basePlate`, `adapters` and callbacks in `useMemo` / `useCallback`, since a new reference restarts editor initialization. Change the `key` when switching Model or variant.
+- **Show the editor's own loading screen**: while the base plate loads, the example mounts `PrintineDesigner` with `loading` and a stand-in base plate (an `id` and one area), then swaps in the real one.
+- **Complete URLs**: URLs returned by uploads and "My images" must load directly in the browser; the example completes them with `new URL(url, origin)`.
+- **Report host errors, then throw**: when an adapter fails, show the error first, then throw or reject. The SDK restores its loading state without showing another message.
+- **`onSave` and the leave prompt**: the editor asks "Leave site?" whenever the page unloads. The example's `onSave` returns to the home page and skips that prompt for this one navigation; going back, reloading or closing the tab still asks.
+- **"My designs" templates are optional**: without `adapters.templates` the editor hides "Save as design".
+- **Asset library proxy**: the SDK requests `/api/v1/editor/fonts`, `/shapes` and `/clipart-categories` from the page's origin, and file URLs must point back at this proxy. Set `APP_ORIGIN` to the origin the browser actually uses.
 
-## 半定制接入要点
+## Semi-custom integration notes
 
-- **表单由宿主生成**：SDK 不提供半定制表单。哪些元素可改、怎么改，读设计数据里每个对象的 `customConfig`（字段说明见 `lib/easy.ts` 开头）。表单要从作品原始数据生成，不要从顾客改过的数据生成。
-- **改文字要用 `updateText()`**：只改 `text` 会被裁进旧宽度。`updateText()` 返回排版后的几何字段，整份合并回对象；字体也要一起传，排版才按正确字体测量。
-- **`syncKey` 相同的对象一起改**，例如正反面的同一个名字。
-- **换图片不移动版面**：新图按原图片框等比铺满并居中裁切。
-- **资源地址要完整**：渲染器在 Worker 里加载图片和字体，示例服务端直接返回带 `APP_ORIGIN` 的绝对地址。
-- **固定版本**：保存的设计记下作品 `revision`，重新打开时按这个版本读取，作品之后再更新也不影响。
-- **轻量入口**：半定制从 `@printine/pod-editor/semi-renderer` 导入，不会加载完整编辑器、Pixi 或 Babylon。
+- **The host builds the form**: the SDK has no semi-custom form. What can change, and how, comes from each object's `customConfig` in the design data (fields are described at the top of `lib/easy.ts`). Build the form from the work's original data, not from the shopper's edited copy.
+- **Change text with `updateText()`**: setting `text` alone keeps the old width. `updateText()` returns the re-fitted geometry to merge back into the object; pass the font too so it measures with the right one.
+- **Objects that share a `syncKey` change together**, such as the same name on the front and back.
+- **New photos keep the layout**: they cover-fit and center in the original image frame.
+- **Complete asset URLs**: the renderer loads images and fonts in a Worker, so the server returns absolute URLs based on `APP_ORIGIN`.
+- **Light entry point**: import from `@printine/pod-editor/semi-renderer` to avoid loading the full editor, Pixi or Babylon.
 
-## 用到生产环境之前
+## Documentation
 
-这个示例省略了以下内容，正式接入时需要补上：
+- npm package: [@printine/pod-editor](https://www.npmjs.com/package/@printine/pod-editor)
+- SDK docs shipped with the package: `node_modules/@printine/pod-editor/docs/`
+- Printine developer docs: [developers.printine.dev](https://developers.printine.dev/)
 
-- 用户身份和数据归属：上传、我的图片、我的设计、已保存设计都应按用户隔离。
-- 素材库代理的访问控制和限流：只允许有编辑会话的用户访问。
-- 真正的存储：数据库和对象存储；如需缩略图，由上传接口生成并返回 `thumbnailUrl` / `canvasThumbnailUrl` / `thumbnailScale`。
-- 保存设计后的业务流程：加入购物车、下单、把设计提交给 Printine 履约。
-- 半定制保存时在服务端再校验一次：只允许改动 `customConfig` 允许的元素和字段（参考 storefront-demo 的 `validateEasyDesignPatch`）。
+## License
 
-完整的参考实现见 storefront-demo 项目。SDK 文档在 `node_modules/@printine/pod-editor/docs/`。
+[MIT](LICENSE) © Printine

@@ -68,10 +68,9 @@ function normalizeDesignData(value: Row): Record<string, Row> {
   }));
 }
 
-export async function readEasyContext(workId: string, revision?: number): Promise<EasyContext> {
+export async function readEasyContext(workId: string): Promise<EasyContext> {
   const work = await readWork(workId);
-  const pinned = revision ?? work.revision;
-  if (!Number.isSafeInteger(pinned) || pinned < 1 || pinned > work.revision) throw new PrintineError("Invalid revision.", 400);
+  const pinned = work.revision;
   const raw = await (await printineFetch(`/v1/design-products/${workId}/customization-context?revision=${pinned}`)).json() as ContextResponse;
   if (raw.schemaVersion !== 1 || raw.workId !== workId || raw.revision !== pinned || raw.mode !== "easy_customize" ||
     !isRow(raw.manifest) || !raw.manifest.placements?.length || !isRow(raw.designReference?.design_data)) {

@@ -2,6 +2,7 @@
   "name": "pod-editor-minimal",
   "version": "0.1.0",
   "private": true,
+  "license": "MIT",
   "description": "Minimal Next.js host for the @printine/pod-editor Full Custom designer.",
   "scripts": {
     "dev": "next dev --port 3000",

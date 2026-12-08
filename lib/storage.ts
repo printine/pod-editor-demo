@@ -37,7 +37,7 @@ export async function removeFile(name: string) {
 export const fileUrl = (name: string) => `/api/files/${name}`;
 
 /** A tiny JSON "table": one array per file. Fine for a demo, not for concurrent writers. */
-export function table<T extends { id: string }>(name: "assets" | "templates" | "designs") {
+export function table<T extends { id: string }>(name: "assets") {
   const file = path.join(DATA_DIR, `${name}.json`);
   const all = async (): Promise<T[]> => JSON.parse(await readFile(file, "utf8").catch(() => "[]"));
   const save = async (rows: T[]) => { await mkdir(DATA_DIR, { recursive: true }); await writeFile(file, JSON.stringify(rows)); };
@@ -54,13 +54,3 @@ export function table<T extends { id: string }>(name: "assets" | "templates" | "
 }
 
 export type AssetRow = { id: string; name: string; file: string; width?: number; height?: number; createdAt: string };
-export type TemplateRow = { id: string; name: string; preview: string; content: unknown; createdAt: string };
-/** A saved final design. Full Custom keeps the Model version; semi-custom keeps the work revision. */
-export type DesignRow = {
-  id: string; kind: "full" | "easy";
-  modelId: string; modelVersion: number; variantId?: string;
-  workId?: string; workRevision?: number;
-  designData: Record<string, Record<string, unknown>>;
-  backgroundCustomized?: unknown; isPartiallyCustomized?: 1;
-  preview: string | null; createdAt: string;
-};

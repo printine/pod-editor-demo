@@ -4,7 +4,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import dynamic from "next/dynamic";
 import type {
   BasePlate, DesignerAdapters, DesignerAsset, DesignerError, DesignerImageUploadResult, DesignerPage,
-  DesignerProductInfo, DesignerRenderPreviewInput, SemiCustomBackground,
+  DesignerProductInfo, DesignerRenderPreviewInput,
 } from "@printine/pod-editor";
 import "@printine/pod-editor/styles.css";
 import { useLocalRenderer } from "./useLocalRenderer";
@@ -17,10 +17,6 @@ const PrintineDesigner = dynamic(() => import("@printine/pod-editor").then(modul
 });
 
 type EditorContext = { modelId: string; version: number; variantId: string; basePlate: BasePlate; productInfo: DesignerProductInfo };
-type SavedDesign = {
-  id: string; modelId: string; modelVersion: number; variantId: string;
-  designData: Record<string, Record<string, unknown>>; backgroundCustomized?: SemiCustomBackground;
-};
 type DesignData = Record<string, Record<string, unknown>>;
 
 /**
@@ -44,29 +40,22 @@ async function api<T>(url: string, init?: RequestInit): Promise<T> {
 /** The SDK needs complete URLs; this app's APIs return same-origin paths. */
 const absolute = (url: string) => new URL(url, window.location.origin).toString();
 
-export function Designer({ modelId, variantId, designId }: { modelId: string; variantId?: string; designId?: string }) {
+export function Designer({ modelId, variantId }: { modelId: string; variantId?: string }) {
   const [context, setContext] = useState<EditorContext | null>(null);
-  const [saved, setSaved] = useState<SavedDesign | null>(null);
   const [loadError, setLoadError] = useState("");
   const [message, setMessage] = useState("");
   const { render, element: rendererElement } = useLocalRenderer();
   const previewUrls = useRef<string[]>([]);
 
-  // 1. Load the saved design (if reopening one), then the base plate of its Model version.
+  // 1. Load the base plate of the Model's published version.
   useEffect(() => {
     let cancelled = false;
-    (async () => {
-      const design = designId ? await api<SavedDesign>(`/api/designs/${encodeURIComponent(designId)}`) : null;
-      if (design && design.modelId !== modelId) throw new Error("This design belongs to a different Model.");
-      const query = new URLSearchParams();
-      const variant = design?.variantId ?? variantId;
-      if (variant) query.set("variant", variant);
-      if (design) query.set("version", String(design.modelVersion));
-      const loaded = await api<EditorContext>(`/api/base-plate/${encodeURIComponent(modelId)}?${query}`);
-      if (!cancelled) { setSaved(design); setContext(loaded); }
-    })().catch(cause => { if (!cancelled) setLoadError(cause instanceof Error ? cause.message : "Could not open the editor."); });
+    const query = variantId ? `?variant=${encodeURIComponent(variantId)}` : "";
+    api<EditorContext>(`/api/base-plate/${encodeURIComponent(modelId)}${query}`)
+      .then(loaded => { if (!cancelled) setContext(loaded); })
+      .catch(cause => { if (!cancelled) setLoadError(cause instanceof Error ? cause.message : "Could not open the editor."); });
     return () => { cancelled = true; };
-  }, [modelId, variantId, designId]);
+  }, [modelId, variantId]);
 
   useEffect(() => () => previewUrls.current.forEach(url => URL.revokeObjectURL(url)), []);
 
@@ -105,7 +94,7 @@ export function Designer({ modelId, variantId, designId }: { modelId: string; va
       },
       remove: async ({ id }) => { await api(`/api/uploads/${encodeURIComponent(id)}`, { method: "DELETE" }).catch(fail); },
     },
-    // No `templates`: the editor then hides "My designs" and "Save as design".
+    // No `templates`: the editor then hides "Save as design".
     // Fonts, shapes and clipart are omitted on purpose: the SDK then reads
     // this app's /api/v1/editor/* proxy. Colors have no default source.
     library: {
@@ -146,12 +135,10 @@ export function Designer({ modelId, variantId, designId }: { modelId: string; va
   return (
     <>
       <PrintineDesigner
-        key={`${context.modelId}@${context.version}:${context.variantId}:${saved?.id ?? "new"}`}
+        key={`${context.modelId}@${context.version}:${context.variantId}`}
         productId={context.variantId}
         basePlate={context.basePlate}
         productInfo={context.productInfo}
-        initialDesignData={saved?.designData}
-        initialBackgroundCustomized={saved?.backgroundCustomized}
         adapters={adapters}
         locale="en-US"
         onSave={save}

@@ -3,18 +3,16 @@ import { readManifest, readModel, toBasePlate } from "@/lib/model";
 import { errorResponse, PrintineError } from "@/lib/printine";
 
 /**
- * GET /api/base-plate/{modelId}?variant=&version=
- * Everything PrintineDesigner needs to start: basePlate, the variant ID (its
- * `productId` prop) and display info. `version` pins an older published
- * version, e.g. when reopening a saved design.
+ * GET /api/base-plate/{modelId}?variant=
+ * Everything PrintineDesigner needs to start: basePlate of the published version,
+ * the variant ID (its `productId` prop) and display info.
  */
 export async function GET(request: NextRequest, context: { params: Promise<{ modelId: string }> }) {
   try {
     const { modelId } = await context.params;
     const query = request.nextUrl.searchParams;
     const model = await readModel(modelId);
-    const version = query.has("version") ? Number(query.get("version")) : model.publishedVersion;
-    if (!Number.isSafeInteger(version) || version < 1 || version > model.publishedVersion) throw new PrintineError("Invalid Model version.", 400);
+    const version = model.publishedVersion;
     const manifest = await readManifest(modelId, version);
 
     const requested = query.get("variant");

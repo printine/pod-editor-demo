@@ -14,7 +14,6 @@ import { rendererView } from "@/lib/renderer-view";
 const PrintineSemiRenderer = dynamic(() => import("@printine/pod-editor/semi-renderer").then(m => m.PrintineSemiRenderer), { ssr: false });
 const PrintineSemiInteractEditor = dynamic(() => import("@printine/pod-editor/semi-renderer").then(m => m.PrintineSemiInteractEditor), { ssr: false });
 
-type SavedDesign = { id: string; kind: string; workId?: string; workRevision?: number; designData: DesignData };
 type Area = BasePlate["areas"][number];
 
 async function api<T>(url: string, init?: RequestInit): Promise<T> {
@@ -120,7 +119,7 @@ function EasySkeleton() {
 
 /* ---------- Page ---------- */
 
-export function EasyCustomizer({ workId, designId }: { workId: string; designId?: string }) {
+export function EasyCustomizer({ workId }: { workId: string }) {
   const [context, setContext] = useState<EasyContext | null>(null);
   const [data, setData] = useState<DesignData>({});
   const [previewData, setPreviewData] = useState<DesignData>({});
@@ -137,19 +136,14 @@ export function EasyCustomizer({ workId, designId }: { workId: string; designId?
   const rendererRef = useRef<PrintineSemiRendererHandle | null>(null);
   const sequence = useRef<Record<string, number>>({});
 
-  // 1. Load the approved work (pinned to a saved design's revision when reopening one).
+  // 1. Load the approved work.
   useEffect(() => {
     let cancelled = false;
-    (async () => {
-      const saved = designId ? await api<SavedDesign>(`/api/designs/${encodeURIComponent(designId)}`) : null;
-      if (saved && (saved.kind !== "easy" || saved.workId !== workId)) throw new Error("This design belongs to a different work.");
-      const loaded = await api<EasyContext>(`/api/easy-context/${encodeURIComponent(workId)}${saved ? `?revision=${saved.workRevision}` : ""}`);
-      if (cancelled) return;
-      setContext(loaded);
-      setData(saved?.designData ?? loaded.designData);
-    })().catch(cause => { if (!cancelled) setLoadError(cause instanceof Error ? cause.message : "Could not load the design."); });
+    api<EasyContext>(`/api/easy-context/${encodeURIComponent(workId)}`)
+      .then(loaded => { if (cancelled) return; setContext(loaded); setData(loaded.designData); })
+      .catch(cause => { if (!cancelled) setLoadError(cause instanceof Error ? cause.message : "Could not load the design."); });
     return () => { cancelled = true; };
-  }, [workId, designId]);
+  }, [workId]);
 
   // 2. Re-render the preview shortly after the shopper stops changing things.
   useEffect(() => {
