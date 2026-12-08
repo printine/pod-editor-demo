@@ -12,14 +12,24 @@ export function apiBaseUrl() {
   return url.origin;
 }
 
-/** Origin the browser opens this app at; editor asset URLs are rewritten to it. */
-export function appOrigin() {
-  return new URL(process.env.APP_ORIGIN || "http://localhost:3000").origin;
+/**
+ * Origin the browser opened this app at, taken from the request itself, so the
+ * same code works on localhost, workers.dev, a custom domain or behind a proxy.
+ * Asset URLs handed to the SDK are rewritten to it. The headers come first
+ * because a Node server reports its own hostname in `request.url`. They only
+ * shape the response to the same request (never cached), so trusting them is fine.
+ */
+export function requestOrigin(request: Request) {
+  const url = new URL(request.url);
+  const first = (name: string) => request.headers.get(name)?.split(",")[0].trim() || undefined;
+  const host = first("x-forwarded-host") ?? first("host") ?? url.host;
+  const protocol = first("x-forwarded-proto") ?? url.protocol.replace(":", "");
+  return new URL(`${protocol}://${host}`).origin;
 }
 
 function appKey() {
   const key = process.env.PRINTINE_APP_KEY?.trim();
-  if (!key) throw new PrintineError("Set PRINTINE_APP_KEY in .env first.", 503);
+  if (!key) throw new PrintineError("PRINTINE_APP_KEY is not set: add it to .env locally, or as a Worker secret on Cloudflare.", 503);
   return key;
 }
 

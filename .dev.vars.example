@@ -1,0 +1,2 @@
+# Secrets for `npm run preview` (local Workers runtime). Copy to .dev.vars.
+PRINTINE_APP_KEY=

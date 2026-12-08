@@ -93,6 +93,13 @@ function RenderingOverlay() {
 }
 
 /** Placeholder with the page's own layout, shown while the work and its base plate load. */
+/** A grey bar standing in for one line of text, inside the real text element so spacing matches. */
+const SkeletonText = ({ width }: { width: string }) => <span className="skeleton skeleton--text" style={{ width }} />;
+
+/**
+ * Placeholder with the loaded page's own elements and classes, so nothing moves
+ * when the data arrives: only text, controls and images are replaced by grey shapes.
+ */
 function EasySkeleton() {
   return (
     <div className="site pdp-page">
@@ -104,12 +111,34 @@ function EasySkeleton() {
             <div className="pdp__thumbs">{[0, 1, 2, 3, 4].map(i => <span key={i} className="skeleton skeleton--thumb" />)}</div>
           </div>
           <div className="pdp__summary">
-            <span className="skeleton skeleton--label" />
-            <span className="skeleton skeleton--title" />
-            <span className="skeleton skeleton--label" />
+            <p className="eyebrow"><SkeletonText width="16em" /></p>
+            <h1 className="pdp__title"><SkeletonText width="72%" /></h1>
+            <div className="pdp__heading"><h2><SkeletonText width="13em" /></h2></div>
             <div className="pdp__panel">
-              {[0, 1].map(i => <div key={i} className="pdp-field"><span className="skeleton skeleton--label" /><span className="skeleton skeleton--control" /></div>)}
+              <span className="skeleton skeleton--free" />
+              <div className="pdp-group">
+                <h3 className="pdp-group__title"><SkeletonText width="8em" /></h3>
+                <div className="pdp-field">
+                  <div className="pdp-field__label"><strong><SkeletonText width="9em" /></strong></div>
+                  <div className="pdp-palette">{[0, 1, 2, 3].map(i => <span key={i} className="skeleton skeleton--swatch" />)}</div>
+                </div>
+              </div>
+              <div className="pdp-group">
+                <h3 className="pdp-group__title"><SkeletonText width="5em" /></h3>
+                <div className="pdp-field">
+                  <div className="pdp-field__label"><strong><SkeletonText width="6em" /></strong></div>
+                  <div className="pdp-photo">
+                    <span className="skeleton skeleton--photo" />
+                    <span className="pdp-photo__text"><SkeletonText width="95%" /><br /><SkeletonText width="60%" /></span>
+                    <div className="pdp-photo__actions"><span className="skeleton skeleton--button" /></div>
+                  </div>
+                </div>
+              </div>
             </div>
+            <ul className="pdp__assurance">
+              <li><span className="skeleton skeleton--icon" /><span><SkeletonText width="24em" /></span></li>
+              <li><span className="skeleton skeleton--icon" /><span><SkeletonText width="20em" /></span></li>
+            </ul>
           </div>
         </div>
       </main>

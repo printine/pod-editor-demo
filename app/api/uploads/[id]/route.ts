@@ -1,9 +1,11 @@
-import { removeFile, table, type AssetRow } from "@/lib/storage";
+import { storage } from "@/lib/storage";
+import { visitor } from "@/lib/visitor";
 
-/** DELETE /api/uploads/{id}: adapters.assets.remove */
-export async function DELETE(_request: Request, context: { params: Promise<{ id: string }> }) {
-  const row = await table<AssetRow>("assets").remove((await context.params).id);
+/** DELETE /api/uploads/{id}: adapters.assets.remove. Only the visitor who uploaded the image can remove it. */
+export async function DELETE(request: Request, context: { params: Promise<{ id: string }> }) {
+  const store = storage();
+  const row = await store.removeAsset(visitor(request).id, (await context.params).id);
   if (!row) return Response.json({ error: "Image not found." }, { status: 404 });
-  await removeFile(row.file);
+  await store.deleteFile(row.file);
   return new Response(null, { status: 204 });
 }

@@ -1,0 +1,30 @@
+// Copy to wrangler.jsonc (git-ignored) and fill in your own names and domain:
+//   cp wrangler.example.jsonc wrangler.jsonc
+{
+	"$schema": "node_modules/wrangler/config-schema.json",
+	"name": "pod-editor-example",
+	"main": ".open-next/worker.js",
+	"compatibility_date": "2026-12-01",
+	"compatibility_flags": ["nodejs_compat", "global_fetch_strictly_public"],
+	"assets": {
+		"directory": ".open-next/assets",
+		"binding": "ASSETS"
+	},
+	// Optional: serve the Worker at your own domain. A Custom Domain gets its own certificate.
+	// "routes": [{ "pattern": "pod-editor.example.com", "custom_domain": true }],
+	"vars": {
+		"PRINTINE_API_BASE_URL": "https://api.printine.dev"
+		// PRINTINE_APP_KEY is a secret: `npx wrangler secret put PRINTINE_APP_KEY`
+	},
+	// Uploaded images (lib/storage/cloudflare.ts). `wrangler deploy` creates the bucket if it does not exist.
+	"r2_buckets": [{ "binding": "UPLOADS", "bucket_name": "pod-editor-example-uploads" }],
+	// The "My images" list. Without a database_id, `wrangler deploy` finds or creates the database by name.
+	"d1_databases": [
+		{
+			"binding": "DB",
+			"database_name": "pod-editor-example",
+			"migrations_dir": "migrations"
+		}
+	],
+	"observability": { "enabled": true }
+}

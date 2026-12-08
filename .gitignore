@@ -7,3 +7,10 @@ data/
 .env.*
 !.env.example
 .DS_Store
+
+# Cloudflare: wrangler.jsonc holds your own names and domain; wrangler.example.jsonc is the template.
+wrangler.jsonc
+.open-next/
+.wrangler/
+.dev.vars*
+!.dev.vars.example

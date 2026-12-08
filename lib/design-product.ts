@@ -1,6 +1,6 @@
 import type { BasePlate } from "@printine/pod-editor";
 import { toBasePlate, SAFE_ID, type Manifest } from "./model";
-import { appOrigin, printineFetch, PrintineError } from "./printine";
+import { printineFetch, PrintineError } from "./printine";
 
 /**
  * Semi-custom (Easy Customize) works: a design approved in Printine Designer
@@ -40,21 +40,21 @@ export async function readWork(workId: string): Promise<WorkSummary> {
 }
 
 /** Gateway path of a work resource → this app's proxy (absolute: the renderer's workers need full URLs). */
-function localize(value: unknown, workId: string, revision: number): unknown {
+function localize(value: unknown, workId: string, revision: number, origin: string): unknown {
   const prefix = `/v1/design-products/${workId}/customization-assets/`;
   if (typeof value === "string") {
     if (!value.startsWith(prefix)) return value;
     const url = new URL(value, "https://gateway.invalid");
     if (url.searchParams.get("revision") !== String(revision)) throw new PrintineError("A resource has a different revision.", 502);
-    return `${appOrigin()}/api/easy-assets/${workId}/${revision}/${url.pathname.slice(prefix.length)}`;
+    return `${origin}/api/easy-assets/${workId}/${revision}/${url.pathname.slice(prefix.length)}`;
   }
-  if (Array.isArray(value)) return value.map(item => localize(item, workId, revision));
+  if (Array.isArray(value)) return value.map(item => localize(item, workId, revision, origin));
   if (!isRow(value)) return value;
   return Object.fromEntries(Object.entries(value).map(([key, item]) => [key,
     // Some saved areas keep their Fabric state as a JSON string in `object`.
     key === "object" && typeof item === "string" && item.trim().startsWith("{")
-      ? JSON.stringify(localize(JSON.parse(item), workId, revision))
-      : localize(item, workId, revision)]));
+      ? JSON.stringify(localize(JSON.parse(item), workId, revision, origin))
+      : localize(item, workId, revision, origin)]));
 }
 
 /** Older saved areas store `{ object: "<fabric json>" }` instead of `{ objects: [...] }`. */
@@ -68,7 +68,8 @@ function normalizeDesignData(value: Row): Record<string, Row> {
   }));
 }
 
-export async function readEasyContext(workId: string): Promise<EasyContext> {
+/** `origin` is the origin the browser uses; asset URLs in the result point at it. */
+export async function readEasyContext(workId: string, origin: string): Promise<EasyContext> {
   const work = await readWork(workId);
   const pinned = work.revision;
   const raw = await (await printineFetch(`/v1/design-products/${workId}/customization-context?revision=${pinned}`)).json() as ContextResponse;
@@ -76,7 +77,7 @@ export async function readEasyContext(workId: string): Promise<EasyContext> {
     !isRow(raw.manifest) || !raw.manifest.placements?.length || !isRow(raw.designReference?.design_data)) {
     throw new PrintineError("The design work context is not usable.", 502);
   }
-  const context = localize(raw, workId, pinned) as ContextResponse;
+  const context = localize(raw, workId, pinned, origin) as ContextResponse;
   const { manifest, assets } = context;
 
   // The context already carries an authorized URL for each Model asset it uses.

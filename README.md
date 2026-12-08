@@ -31,7 +31,6 @@ Open http://localhost:3000. The home page links to both demos; the demo Model ID
 | --- | --- |
 | `PRINTINE_APP_KEY` | Printine App key. Used on the server only; never expose it with a `NEXT_PUBLIC_` prefix. |
 | `PRINTINE_API_BASE_URL` | Printine Gateway origin. Defaults to `https://api.printine.dev`. |
-| `APP_ORIGIN` | The exact origin the browser opens this app at. Asset URLs handed to the SDK point here. |
 
 The App key needs these scopes:
 
@@ -85,7 +84,8 @@ EasyCustomizer.tsx ─ GET /api/easy-context/{workId} ─▶ read work + customi
 | `lib/model.ts` | Reads a Model and its manifest, and turns the manifest into the SDK's `basePlate` |
 | `lib/printine.ts` | Server-side Gateway requests with the App key |
 | `lib/renderer-view.ts` | Prepares a base plate view for `PrintineSemiRenderer` |
-| `lib/storage.ts` | File-based storage under `./data` for uploads |
+| `lib/storage/` | Upload storage behind one interface: R2 + D1 on Cloudflare (`cloudflare.ts`), `./data` in `npm run dev` (`local.ts`) |
+| `lib/visitor.ts` | Anonymous visitor ID cookie that scopes "My images" to each browser |
 | `components/useLocalRenderer.tsx` | Renders a design onto product views in the browser, for the Full Custom 2D preview |
 | `app/page.tsx`, `public/screens/` | Home page and its screenshots, taken from this app |
 | `app/api/base-plate/[modelId]` | `basePlate`, variant ID and product display info |
@@ -93,6 +93,53 @@ EasyCustomizer.tsx ─ GET /api/easy-context/{workId} ─▶ read work + customi
 | `app/api/v1/editor/[...path]` | Asset library proxy the SDK requests by default (the path is fixed) |
 | `app/api/easy-context/[workId]`, `app/api/easy-assets/...` | Semi-custom context and design work asset proxy |
 | `app/api/uploads`, `app/api/files` | Uploads / "My images", and serving stored files |
+| `wrangler.example.jsonc`, `open-next.config.ts`, `migrations/` | Cloudflare Workers config template, OpenNext adapter config, D1 schema |
+
+## Deploy to Cloudflare
+
+The app runs on Cloudflare Workers through the [OpenNext adapter](https://opennext.js.org/cloudflare). Uploaded images go to an R2 bucket and the "My images" list to a D1 database; `lib/storage/` picks them up automatically when the bindings exist.
+
+### Configure
+
+`wrangler.example.jsonc` is a template. Copy it to `wrangler.jsonc`, which is git-ignored so your Worker name, domain and resource names stay out of the repository, and fill in your own values:
+
+```bash
+cp wrangler.example.jsonc wrangler.jsonc
+```
+
+### Preview locally in the Workers runtime
+
+```bash
+cp .dev.vars.example .dev.vars   # then set PRINTINE_APP_KEY
+npm run db:migrate:local         # create the local D1 table
+npm run preview                  # build and serve at http://localhost:8787
+```
+
+R2 and D1 are emulated locally under `.wrangler/`; no Cloudflare account is needed.
+
+### First deployment
+
+```bash
+npx wrangler login
+npx wrangler secret put PRINTINE_APP_KEY
+npm run deploy    # build, deploy, then apply the D1 migrations
+```
+
+The first deploy creates the R2 bucket and the D1 database named in `wrangler.jsonc` if they do not exist yet, and binds them; later deploys reuse them. R2 has to be enabled once for the account in the Cloudflare dashboard. The D1 entry has no `database_id`, so no account-specific ID is needed; when you deploy from your own machine, Wrangler offers to write the new ID into `wrangler.jsonc`, which you can keep or discard.
+
+Without `routes` the Worker is served at its `workers.dev` address. To use your own domain, add a route marked `custom_domain`; Cloudflare then creates its DNS record and certificate. Asset URLs follow whichever address the site is opened at, so nothing else needs to change.
+
+### Deploy from GitHub
+
+To deploy on every push, connect the repository in the Cloudflare dashboard (Workers & Pages → Create → Import a repository) and use:
+
+| Setting | Value |
+| --- | --- |
+| Build command | `printf '%s' "$WRANGLER_CONFIG" > wrangler.jsonc && npx opennextjs-cloudflare build` |
+| Deploy command | `npx opennextjs-cloudflare deploy && npm run db:migrate` |
+| Build variable | `WRANGLER_CONFIG`: the full contents of your `wrangler.jsonc` |
+
+The repository has no `wrangler.jsonc`, so the build writes it from the `WRANGLER_CONFIG` build variable. Add `PRINTINE_APP_KEY` as a secret under the Worker's Settings → Variables and Secrets. The R2 bucket and D1 database are created by the first deploy.
 
 ## Full Custom integration notes
 
@@ -103,8 +150,9 @@ EasyCustomizer.tsx ─ GET /api/easy-context/{workId} ─▶ read work + customi
 - **Complete URLs**: URLs returned by uploads and "My images" must load directly in the browser; the example completes them with `new URL(url, origin)`.
 - **Report host errors, then throw**: when an adapter fails, show the error first, then throw or reject. The SDK restores its loading state without showing another message.
 - **`onSave` and the leave prompt**: the editor asks "Leave site?" whenever the page unloads. The example's `onSave` returns to the home page and skips that prompt for this one navigation; going back, reloading or closing the tab still asks.
+- **"My images" belongs to the shopper**: each browser gets an anonymous visitor ID cookie (`lib/visitor.ts`), and the list and delete routes only touch that visitor's images. With accounts, use the signed-in user's ID instead.
 - **"My designs" templates are optional**: without `adapters.templates` the editor hides "Save as design".
-- **Asset library proxy**: the SDK requests `/api/v1/editor/fonts`, `/shapes` and `/clipart-categories` from the page's origin, and file URLs must point back at this proxy. Set `APP_ORIGIN` to the origin the browser actually uses.
+- **Asset library proxy**: the SDK requests `/api/v1/editor/fonts`, `/shapes` and `/clipart-categories` from the page's origin, and file URLs must point back at this proxy. The example rewrites them to the origin of the incoming request, so they match whatever address the site is opened at.
 
 ## Semi-custom integration notes
 
@@ -112,7 +160,7 @@ EasyCustomizer.tsx ─ GET /api/easy-context/{workId} ─▶ read work + customi
 - **Change text with `updateText()`**: setting `text` alone keeps the old width. `updateText()` returns the re-fitted geometry to merge back into the object; pass the font too so it measures with the right one.
 - **Objects that share a `syncKey` change together**, such as the same name on the front and back.
 - **New photos keep the layout**: they cover-fit and center in the original image frame.
-- **Complete asset URLs**: the renderer loads images and fonts in a Worker, so the server returns absolute URLs based on `APP_ORIGIN`.
+- **Complete asset URLs**: the renderer loads images and fonts in a Worker, so the server returns absolute URLs built from the origin of the incoming request.
 - **Light entry point**: import from `@printine/pod-editor/semi-renderer` to avoid loading the full editor, Pixi or Babylon.
 
 ## Documentation

@@ -1,5 +1,5 @@
 import type { NextRequest } from "next/server";
-import { apiBaseUrl, appOrigin, errorResponse, printineFetch, PrintineError } from "@/lib/printine";
+import { apiBaseUrl, errorResponse, printineFetch, PrintineError, requestOrigin } from "@/lib/printine";
 
 /**
  * GET /api/v1/editor/*: the editor's public asset library (fonts, shapes, clipart).
@@ -48,7 +48,7 @@ export async function GET(request: NextRequest, context: { params: Promise<{ pat
     const upstream = await printineFetch(target.path, request.signal);
 
     if (target.list) {
-      const catalog = rewriteUrls(await upstream.json(), apiBaseUrl() + PREFIX, appOrigin() + PREFIX);
+      const catalog = rewriteUrls(await upstream.json(), apiBaseUrl() + PREFIX, requestOrigin(request) + PREFIX);
       return Response.json(catalog, { headers: { "Cache-Control": "no-store" } });
     }
     return new Response(upstream.body, {

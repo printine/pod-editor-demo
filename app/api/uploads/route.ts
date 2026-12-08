@@ -1,16 +1,15 @@
-import { randomUUID } from "node:crypto";
 import type { NextRequest } from "next/server";
-import { fileUrl, IMAGE_TYPES, saveFile, table, type AssetRow } from "@/lib/storage";
+import { fileUrl, IMAGE_TYPES, saveFile, storage, type AssetRow } from "@/lib/storage";
+import { visitor, withVisitor } from "@/lib/visitor";
 
 const MAX_BYTES = 20 * 1024 * 1024;
 const PURPOSES = ["asset", "design-data", "template-preview"];
-const assets = table<AssetRow>("assets");
 const toAsset = (row: AssetRow) => ({ id: row.id, name: row.name, url: fileUrl(row.file), width: row.width, height: row.height });
 
 /**
  * POST /api/uploads: adapters.uploadImage
  * FormData: file, purpose, metadata (JSON, only for purpose=asset)
- * purpose=asset also records the image in "My images".
+ * purpose=asset also records the image in the visitor's "My images".
  */
 export async function POST(request: NextRequest) {
   const form = await request.formData();
@@ -22,20 +21,25 @@ export async function POST(request: NextRequest) {
   const name = await saveFile(file);
   if (purpose !== "asset") return Response.json({ url: fileUrl(name) });
 
+  const who = visitor(request);
   let metadata: { name?: string; width?: number; height?: number } = {};
   try { metadata = JSON.parse(String(form.get("metadata") ?? "{}")); } catch { /* optional */ }
-  const row = await assets.insert({
-    id: randomUUID(), file: name, name: metadata.name || file.name || "image",
-    width: metadata.width, height: metadata.height, createdAt: new Date().toISOString(),
-  });
+  const row: AssetRow = {
+    id: crypto.randomUUID(), owner: who.id, file: name, name: String(metadata.name || file.name || "image").slice(0, 200),
+    width: Number.isFinite(metadata.width) ? metadata.width : undefined,
+    height: Number.isFinite(metadata.height) ? metadata.height : undefined,
+    createdAt: new Date().toISOString(),
+  };
+  await storage().insertAsset(row);
   // A thumbnail service would also return thumbnailUrl / canvasThumbnailUrl / thumbnailScale here.
-  return Response.json(toAsset(row));
+  return withVisitor(Response.json(toAsset(row)), who);
 }
 
-/** GET /api/uploads?page=&pageSize=: adapters.assets.list ("My images"). */
+/** GET /api/uploads?page=&pageSize=: adapters.assets.list, the visitor's "My images". */
 export async function GET(request: NextRequest) {
   const page = Math.max(1, Number(request.nextUrl.searchParams.get("page")) || 1);
   const pageSize = Math.min(100, Math.max(1, Number(request.nextUrl.searchParams.get("pageSize")) || 20));
-  const rows = await assets.all();
-  return Response.json({ items: rows.slice((page - 1) * pageSize, page * pageSize).map(toAsset), page, pageSize, total: rows.length });
+  const who = visitor(request);
+  const { rows, total } = await storage().listAssets(who.id, (page - 1) * pageSize, pageSize);
+  return withVisitor(Response.json({ items: rows.map(toAsset), page, pageSize, total }, { headers: { "Cache-Control": "no-store" } }), who);
 }
