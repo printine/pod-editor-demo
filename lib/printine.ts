@@ -20,10 +20,18 @@ export function apiBaseUrl() {
  * shape the response to the same request (never cached), so trusting them is fine.
  */
 export function requestOrigin(request: Request) {
-  const url = new URL(request.url);
-  const first = (name: string) => request.headers.get(name)?.split(",")[0].trim() || undefined;
-  const host = first("x-forwarded-host") ?? first("host") ?? url.host;
-  const protocol = first("x-forwarded-proto") ?? url.protocol.replace(":", "");
+  return originFromHeaders(request.headers, new URL(request.url));
+}
+
+/**
+ * The same, from request headers alone (`headers()` in metadata, robots and sitemap).
+ * Without a forwarded protocol, loopback hosts are http and everything else https.
+ */
+export function originFromHeaders(headers: Headers, url?: URL) {
+  const first = (name: string) => headers.get(name)?.split(",")[0].trim() || undefined;
+  const host = first("x-forwarded-host") ?? first("host") ?? url?.host ?? "localhost:3000";
+  const loopback = /^(localhost|127\.0\.0\.1|\[::1\])(:\d+)?$/.test(host);
+  const protocol = first("x-forwarded-proto") ?? url?.protocol.replace(":", "") ?? (loopback ? "http" : "https");
   return new URL(`${protocol}://${host}`).origin;
 }
 

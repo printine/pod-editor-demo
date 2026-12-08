@@ -1,4 +1,8 @@
+import type { Metadata } from "next";
 import { Designer } from "@/components/Designer";
+
+/** A demo tool, not a landing page: keep it out of search results. */
+export const metadata: Metadata = { title: "Full Custom editor", robots: { index: false, follow: true } };
 
 /**
  * /design/{modelId}?variant={variantId}

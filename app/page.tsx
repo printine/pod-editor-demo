@@ -1,3 +1,4 @@
+import type { Metadata } from "next";
 import type { CSSProperties, ReactNode } from "react";
 import RevealOnScroll from "@/components/RevealOnScroll";
 
@@ -8,10 +9,11 @@ const SEMI_CUSTOM_WORK_ID = "prd_1f74d28d73b447e39117"; // leather notebook slee
 const SITE_URL = "https://www.printine.dev";
 const DEVELOPERS_URL = "https://developers.printine.dev/";
 const NPM_URL = "https://www.npmjs.com/package/@printine/pod-editor";
-/** TODO: set once the repository is public. Until then the link stays visible but goes nowhere. */
-const GITHUB_URL = "";
+const GITHUB_URL = "https://github.com/printine/pod-editor-demo";
 /** The full demo store built on the SDK. */
 const STORE_URL = "https://demo.printine.dev/";
+
+export const metadata: Metadata = { alternates: { canonical: "/" } };
 
 const FULL_HREF = `/design/${FULL_CUSTOM_MODEL_ID}`;
 const SEMI_HREF = `/easy/${SEMI_CUSTOM_WORK_ID}`;
@@ -166,9 +168,9 @@ export default function Home() {
       <RevealOnScroll />
       <header className="site__nav">
         <div className="site__nav-inner">
-          <a className="site__brand" href="/">
-            <span className="site__logo" aria-hidden="true">P</span>
-            Printine Editor SDK
+          <a className="site__brand" href="/" aria-label="Printine Editor SDK, home">
+            <img className="site__wordmark" src="/printine-logo.svg" alt="Printine" width={122} height={24} />
+            <span className="site__product">Editor SDK</span>
           </a>
           <div className="site__nav-right">
             <nav aria-label="Sections">
@@ -180,7 +182,7 @@ export default function Home() {
               <a className="ext-link" href={NPM_URL} target="_blank" rel="noreferrer" aria-label="npm">
                 <NpmMark /> <span className="ext-link__label">npm</span>
               </a>
-              <a className="ext-link" href={GITHUB_URL || "#"} target={GITHUB_URL ? "_blank" : undefined} rel="noreferrer" aria-label="GitHub">
+              <a className="ext-link" href={GITHUB_URL} target="_blank" rel="noreferrer" aria-label="GitHub">
                 <GithubMark /> <span className="ext-link__label">GitHub</span>
               </a>
             </div>

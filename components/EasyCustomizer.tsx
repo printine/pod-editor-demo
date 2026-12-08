@@ -57,9 +57,9 @@ function SiteNav() {
   return (
     <header className="site__nav">
       <div className="site__nav-inner">
-        <a className="site__brand" href="/">
-          <span className="site__logo" aria-hidden="true">P</span>
-          Printine Editor SDK
+        <a className="site__brand" href="/" aria-label="Printine Editor SDK, home">
+          <img className="site__wordmark" src="/printine-logo.svg" alt="Printine" width={122} height={24} />
+          <span className="site__product">Editor SDK</span>
         </a>
       </div>
     </header>
