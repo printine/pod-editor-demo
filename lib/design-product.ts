@@ -17,10 +17,13 @@ type ContextResponse = {
   manifest: Manifest & { placements: (Manifest["placements"][number] & { maskUrl?: string; editorUrl?: string })[] };
   designReference: { design_data: Row; background_customized?: Row };
   assets: { id: string; url: string; role: string }[];
+  model?: { name?: string };
 };
 
 export type EasyContext = {
   workId: string; revision: number; modelId: string; modelVersion: number; title: string;
+  /** Display details for the product page. */
+  modelName?: string;
   basePlate: BasePlate;
   /** The approved design: Fabric JSON per print area, with every resource URL pointing at this app. */
   designData: Record<string, Row>;
@@ -97,6 +100,7 @@ export async function readEasyContext(workId: string, revision?: number): Promis
   return {
     workId, revision: pinned, modelId: context.modelId, modelVersion: context.modelVersion,
     title: work.title || work.name || workId, basePlate,
+    modelName: typeof context.model?.name === "string" ? context.model.name : undefined,
     designData: normalizeDesignData(context.designReference.design_data),
     backgroundCustomized: context.designReference.background_customized,
   };

@@ -92,8 +92,8 @@ const MODES = [
     text: "A designer prepares the artwork; shoppers change what it allows in a simple form next to a live preview.",
     image: "/screens/semi-editor.jpg",
     imageWidth: 1200,
-    imageHeight: 885,
-    imageAlt: "The semi-custom page: a leather notebook sleeve in light blue, with background color and photo controls on the right",
+    imageHeight: 730,
+    imageAlt: "The semi-custom page: a leather notebook sleeve with a live preview and view thumbnails on the left, and background color and photo controls on the right",
     features: [
       "Swap the photos, text, colors and positions the designer unlocked",
       "A form built from each element’s customConfig",
@@ -282,7 +282,6 @@ export default function Home() {
                   <div className="browser">
                     <div className="browser__bar" aria-hidden="true">
                       <i /><i /><i />
-                      <span className="browser__url">localhost:3000{mode.href}</span>
                     </div>
                     <img src={mode.image} alt={mode.imageAlt} width={mode.imageWidth} height={mode.imageHeight} loading="lazy" />
                   </div>
